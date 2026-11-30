@@ -54,10 +54,26 @@ export function getOpenApiSpec(serverUrl: string): Record<string, unknown> {
                 '拉取订阅链接时使用的 User-Agent，优先级高于入站 User-Agent。未传则原样转发客户端入站 UA。',
               schema: { type: 'string' },
             },
+            {
+              name: 'filename',
+              in: 'query',
+              required: false,
+              description:
+                '订阅显示名（与 `title` 同义）。写入 Profile-Title / Content-Disposition；未传时用上游订阅域名。',
+              schema: { type: 'string' },
+            },
           ],
           responses: {
             '200': {
               headers: {
+                'Profile-Title': {
+                  description: '订阅显示名。默认取上游订阅完整域名（去 www.）；可用 filename/title 覆盖。',
+                  schema: { type: 'string' },
+                },
+                'Content-Disposition': {
+                  description: 'attachment 文件名，供 Surfboard 等客户端作为订阅名回退。',
+                  schema: { type: 'string' },
+                },
                 'profile-update-interval': {
                   description: '仅 Clash 转换响应：订阅更新间隔提示，整数小时，向上取整且最少 1 小时；由支持该响应头的客户端处理。',
                   schema: { type: 'integer', minimum: 1 },

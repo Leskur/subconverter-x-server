@@ -29,6 +29,7 @@
 | `url` | string | 是 | 订阅链接 |
 | `target` | string | 否 | 强制指定**输出客户端**（决定返回 Clash/Surge/… 哪种格式），优先级高于 User-Agent 自动检测 |
 | `ua` | string | 否 | 拉取订阅链接时使用的 User-Agent（覆盖入站 UA；部分机场按 UA 返回不同内容） |
+| `filename` / `title` | string | 否 | 订阅显示名；写入 `Profile-Title` 与 `Content-Disposition`。未传时默认取上游订阅 URL 的域名（如 `jmssub.net`；去 `www.`；IP 上游则为 `subscription`） |
 
 **请求头**
 
@@ -183,6 +184,9 @@ Clash 完整配置在没有 `rules.yaml` 时保留源规则，`GET /api/rules` �
 ---
 
 ## 自定义规则集
+
+自定义规则集是管理端的**预设库**：前端插入规则时会把条目内联进 `/api/rules`，**不参与** `/sub` 转换管道。  
+转换时仍会展开规则行里的远端引用 `rule-set:<url>,<policy>`（见 `expandRulesetRefs`）。
 
 ### `GET /api/rulesets`
 

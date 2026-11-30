@@ -1,7 +1,7 @@
-import type { RulesConfig, RulesMergeMode } from './types.js'
+import type { RulesConfig, RulesMergeMode } from '../rules/types.js'
 
+/** Shared groups/rules/top-level carried into formatters; Clash source bypasses ProxyNode. */
 export interface ClashExtras {
-  /** Original Clash document; its nodes do not pass through the lossy cross-client model. */
   source?: Record<string, unknown>
   proxyGroups?: unknown[]
   rules?: string[]

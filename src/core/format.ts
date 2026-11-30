@@ -8,7 +8,7 @@ import { formatQuanxProxies } from '../formatters/quanx.js'
 import { formatSurfboardProxies } from '../formatters/surfboard.js'
 import { formatSurgeProxies } from '../formatters/surge.js'
 
-import type { ClashExtras } from '../rules/merge.js'
+import type { ClashExtras } from './extras.js'
 
 export interface FormatExtras {
   clashExtras?: ClashExtras

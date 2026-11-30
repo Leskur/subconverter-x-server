@@ -14,7 +14,7 @@ import type {
   VlessProxy,
   VmessProxy,
 } from '../core/types.js'
-import type { ClashExtras } from '../rules/merge.js'
+import type { ClashExtras } from '../core/extras.js'
 import type { OutputSettings } from '../output-settings/types.js'
 import type { UpdateIntervalMode } from '../subscription/types.js'
 
