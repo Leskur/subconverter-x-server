@@ -1,5 +1,5 @@
 import type { TrojanProxy } from '../core/types.js'
-import { decodeName, parseQuery } from '../utils/uri.js'
+import { decodeName, parseQuery, parseBooleanFlag } from '../utils/uri.js'
 
 export function parseTrojanLine(line: string): TrojanProxy | null {
   if (!line.startsWith('trojan://')) return null
@@ -25,11 +25,13 @@ export function parseTrojanLine(line: string): TrojanProxy | null {
     server,
     port,
     password,
+    skipCertVerify: parseBooleanFlag(params.allowInsecure ?? params.insecure ?? params['skip-cert-verify']),
     sni: params.sni || params.peer || undefined,
     alpn: params.alpn || undefined,
     fingerprint: params.fp || undefined,
     network: params.type || undefined,
     host: params.host || undefined,
     path: params.path || undefined,
+    serviceName: params.serviceName || params['service-name'] || undefined,
   }
 }

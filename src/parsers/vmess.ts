@@ -1,5 +1,5 @@
 import type { VmessProxy } from '../core/types.js'
-import { decodeBase64Loose } from '../utils/uri.js'
+import { decodeBase64Loose, parseBooleanFlag } from '../utils/uri.js'
 
 interface VmessJson {
   v?: string | number
@@ -17,6 +17,9 @@ interface VmessJson {
   sni?: string
   alpn?: string
   fp?: string
+  serviceName?: string
+  allowInsecure?: boolean | string | number
+  'skip-cert-verify'?: boolean | string | number
 }
 
 function readString(value: string | number | undefined): string | undefined {
@@ -65,10 +68,12 @@ export function parseVmessLine(line: string): VmessProxy | null {
     network,
     headerType: readString(json.type) || undefined,
     tls: tlsValue === 'tls' || tlsValue === 'reality',
+    skipCertVerify: parseBooleanFlag(json.allowInsecure ?? json['skip-cert-verify']),
     sni: readString(json.sni) || undefined,
     alpn: readString(json.alpn) || undefined,
     fingerprint: readString(json.fp) || undefined,
     host: readString(json.host) || undefined,
     path: readString(json.path) || undefined,
+    serviceName: readString(json.serviceName) || undefined,
   }
 }

@@ -54,7 +54,7 @@ app.get('/', async (c) => {
       rules: result.ruleCount,
       bytes: result.body.length,
     })
-    return c.body(result.body, 200, { 'Content-Type': result.contentType })
+    return c.body(result.body, 200, { ...result.headers, 'Content-Type': result.contentType })
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Conversion failed'
     logSubAccess(c, started, 400, { client: outputClient, error: message })

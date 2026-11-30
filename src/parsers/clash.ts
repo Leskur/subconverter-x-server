@@ -181,8 +181,9 @@ const CLASH_STRUCTURAL_KEYS = new Set(['proxies', 'proxy-groups', 'rules'])
 export function parseClashConfig(raw: string): {
   nodes: ProxyNode[]
   proxyGroups: unknown[]
-  rules: string[]
+  rules?: string[]
   topLevel: Record<string, unknown>
+  source?: Record<string, unknown>
 } {
   let doc: unknown
   try {
@@ -194,11 +195,13 @@ export function parseClashConfig(raw: string): {
   if (!doc || typeof doc !== 'object') return { nodes: [], proxyGroups: [], rules: [], topLevel: {} }
 
   const record = doc as Record<string, unknown>
+  if (!['proxies', 'proxy-providers', 'proxy-groups', 'rules'].some((key) => key in record)) {
+    return { nodes: [], proxyGroups: [], topLevel: {} }
+  }
   const proxies = record.proxies
-  if (!Array.isArray(proxies)) return { nodes: [], proxyGroups: [], rules: [], topLevel: {} }
 
   const nodes: ProxyNode[] = []
-  for (const item of proxies) {
+  for (const item of Array.isArray(proxies) ? proxies : []) {
     if (item && typeof item === 'object') {
       const node = mapClashProxy(item as ClashProxy)
       if (node) nodes.push(node)
@@ -207,13 +210,13 @@ export function parseClashConfig(raw: string): {
 
   const proxyGroups = Array.isArray(record['proxy-groups']) ? record['proxy-groups'] : []
   const rules = Array.isArray(record.rules)
-    ? record.rules.map((rule) => String(rule).trim()).filter(Boolean)
-    : []
+    ? record.rules.map((rule) => String(rule).trim())
+    : undefined
 
   const topLevel: Record<string, unknown> = {}
   for (const [key, value] of Object.entries(record)) {
     if (!CLASH_STRUCTURAL_KEYS.has(key)) topLevel[key] = value
   }
 
-  return { nodes, proxyGroups, rules, topLevel }
+  return { nodes, proxyGroups, rules, topLevel, source: record }
 }

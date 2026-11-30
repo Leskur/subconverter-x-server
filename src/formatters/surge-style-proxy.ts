@@ -3,6 +3,7 @@ import type {
   ProxyNode,
   ShadowsocksProxy,
   TrojanProxy,
+  VlessProxy,
   VmessProxy,
 } from '../core/types.js'
 
@@ -90,6 +91,46 @@ function hysteria2Line(node: Hysteria2Proxy, target: SurgeStyleTarget): string {
   return parts.join(', ')
 }
 
+/** Surfboard / Surge 6+ 共用的 VLESS 行（Surge 风格参数）。 */
+function vlessLine(node: VlessProxy, target: SurgeStyleTarget): string {
+  const parts = [
+    `${node.name} = vless, ${node.server}, ${node.port}`,
+    `username=${node.uuid}`,
+  ]
+  if (target === 'surfboard') parts.push('udp-relay=true')
+
+  const isReality = node.security === 'reality'
+  if (isReality) {
+    if (node.realityPublicKey) parts.push(`reality-public-key=${node.realityPublicKey}`)
+    if (node.realityShortId) parts.push(`reality-short-id=${node.realityShortId}`)
+  } else if (node.security === 'tls') {
+    parts.push('tls=true')
+  }
+
+  if (node.sni) parts.push(`sni=${node.sni}`)
+  if (node.skipCertVerify) parts.push('skip-cert-verify=true')
+  if (node.alpn) parts.push(`alpn=${node.alpn}`)
+  if (node.flow) parts.push(`flow=${node.flow}`)
+
+  const network = (node.network || 'tcp').toLowerCase()
+  if (network === 'ws') {
+    parts.push('ws=true')
+    if (node.path) parts.push(`ws-path=${node.path}`)
+    if (node.host) parts.push(`ws-headers=Host:${node.host}`)
+  } else if (network === 'grpc') {
+    parts.push('grpc=true')
+    if (node.serviceName || node.path) {
+      parts.push(`grpc-service-name=${node.serviceName || node.path}`)
+    }
+  } else if (network === 'xhttp' || network === 'splithttp') {
+    parts.push('xhttp=true')
+    if (node.path) parts.push(`xhttp-path=${node.path}`)
+    if (node.host) parts.push(`xhttp-host=${node.host}`)
+  }
+
+  return parts.join(', ')
+}
+
 export function surgeStyleProxyLine(node: ProxyNode, target: SurgeStyleTarget): string {
   switch (node.type) {
     case 'shadowsocks':
@@ -100,6 +141,8 @@ export function surgeStyleProxyLine(node: ProxyNode, target: SurgeStyleTarget): 
       return trojanLine(node, target)
     case 'hysteria2':
       return hysteria2Line(node, target)
+    case 'vless':
+      return vlessLine(node, target)
     default:
       return ''
   }

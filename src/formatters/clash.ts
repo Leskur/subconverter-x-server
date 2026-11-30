@@ -5,12 +5,12 @@ import { parseDnsServers } from '../output-settings/apply.js'
 import type { UpdateIntervalMode } from '../subscription/types.js'
 import {
   DEFAULT_DNS_SERVER,
-  MANAGED_CONFIG_INTERVAL_SEC,
   URL_TEST_INTERVAL_SEC,
   URL_TEST_URL,
 } from '../core/constants.js'
 import type { Hysteria2Proxy, ProxyNode, RawProxy, ShadowsocksProxy, TrojanProxy, VlessProxy, VmessProxy } from '../core/types.js'
 import { toClashPluginOpts } from '../utils/ss-plugin.js'
+import { validateClashConfig } from '../core/clash-validation.js'
 
 function vlessProxy(node: VlessProxy): Record<string, unknown> {
   const proxy: Record<string, unknown> = {
@@ -29,6 +29,7 @@ function vlessProxy(node: VlessProxy): Record<string, unknown> {
   if (node.sni) proxy['servername'] = node.sni
   if (node.fingerprint) proxy['client-fingerprint'] = node.fingerprint
   if (node.alpn) proxy['alpn'] = node.alpn.split(',')
+  if (node.skipCertVerify !== undefined) proxy['skip-cert-verify'] = node.skipCertVerify
   if (node.network === 'ws') {
     proxy['ws-opts'] = {
       path: node.path || '/',
@@ -86,14 +87,15 @@ function vmessProxy(node: VmessProxy): Record<string, unknown> {
   if (node.sni) proxy['servername'] = node.sni
   if (node.alpn) proxy['alpn'] = node.alpn.split(',')
   if (node.fingerprint) proxy['client-fingerprint'] = node.fingerprint
+  if (node.skipCertVerify !== undefined) proxy['skip-cert-verify'] = node.skipCertVerify
   if (node.network === 'ws' && (node.host || node.path)) {
     proxy['ws-opts'] = {
       path: node.path || '/',
       headers: node.host ? { Host: node.host } : undefined,
     }
   }
-  if (node.network === 'grpc' && node.path) {
-    proxy['grpc-opts'] = { 'grpc-service-name': node.path }
+  if (node.network === 'grpc' && (node.serviceName || node.path)) {
+    proxy['grpc-opts'] = { 'grpc-service-name': node.serviceName || node.path }
   }
 
   return proxy
@@ -129,9 +131,13 @@ function trojanProxy(node: TrojanProxy): Record<string, unknown> {
   if (node.sni) proxy['sni'] = node.sni
   if (node.alpn) proxy['alpn'] = node.alpn.split(',')
   if (node.fingerprint) proxy['client-fingerprint'] = node.fingerprint
+  if (node.skipCertVerify !== undefined) proxy['skip-cert-verify'] = node.skipCertVerify
   if (node.network) proxy['network'] = node.network
   if (node.network === 'ws' && (node.host || node.path)) {
     proxy['ws-opts'] = { path: node.path || '/', headers: node.host ? { Host: node.host } : undefined }
+  }
+  if (node.network === 'grpc' && (node.serviceName || node.path)) {
+    proxy['grpc-opts'] = { 'grpc-service-name': node.serviceName || node.path }
   }
 
   return proxy
@@ -140,10 +146,17 @@ function trojanProxy(node: TrojanProxy): Record<string, unknown> {
 export function formatClashProxies(
   nodes: ProxyNode[],
   extras?: ClashExtras,
-  updateInterval?: UpdateIntervalMode,
-  outputSettings?: OutputSettings,
+  _updateInterval?: UpdateIntervalMode,
+  outputSettings?: Partial<OutputSettings>,
 ): string {
-  const proxies = nodes.map((node) => {
+  const source = extras?.source
+  if (source?.proxies != null && !Array.isArray(source.proxies)) {
+    throw new Error('Invalid Clash config: proxies must be an array')
+  }
+  if (source?.['proxy-groups'] != null && !Array.isArray(source['proxy-groups'])) {
+    throw new Error('Invalid Clash config: proxy-groups must be an array')
+  }
+  const proxies = (source?.proxies as unknown[] | undefined) ?? nodes.map((node) => {
     switch (node.type) {
       case 'vless':
         return vlessProxy(node)
@@ -160,9 +173,15 @@ export function formatClashProxies(
     }
   })
 
-  const nodeNames = nodes.map((node) => node.name)
+  const nodeNames = proxies.flatMap((proxy) =>
+    proxy && typeof proxy === 'object' && typeof (proxy as Record<string, unknown>).name === 'string'
+      ? [(proxy as Record<string, unknown>).name as string]
+      : [],
+  )
 
   const fillProxies = (group: unknown): unknown => {
+    // Empty source groups can intentionally use providers or include-all; never fill them.
+    if (source) return group
     if (!group || typeof group !== 'object') return group
     const g = group as Record<string, unknown>
     const proxies = g['proxies']
@@ -185,10 +204,8 @@ export function formatClashProxies(
     if (g['type'] !== 'url-test') return group
     return {
       ...g,
-      url: outputSettings?.urlTestUrl ?? (typeof g['url'] === 'string' ? g['url'] : URL_TEST_URL),
-      interval:
-        outputSettings?.urlTestInterval ??
-        (typeof g['interval'] === 'number' ? g['interval'] : URL_TEST_INTERVAL_SEC),
+      ...(outputSettings?.urlTestUrl !== undefined ? { url: outputSettings.urlTestUrl } : {}),
+      ...(outputSettings?.urlTestInterval !== undefined ? { interval: outputSettings.urlTestInterval } : {}),
     }
   }
 
@@ -201,17 +218,21 @@ export function formatClashProxies(
   )
 
   const defaultGroups: unknown[] = []
-  if (!subscriptionGroupNames.has('AUTO')) {
+  const generateGroups = !source || (!('proxy-groups' in source) && !('rules' in source))
+  const providerNames = Object.keys((extras?.topLevel?.['proxy-providers'] ?? {}) as object)
+  const providerUse = providerNames.length ? { use: providerNames } : {}
+  if (generateGroups && !subscriptionGroupNames.has('AUTO') && !nodeNames.includes('AUTO')) {
     defaultGroups.push({
       name: 'AUTO',
       type: 'url-test',
       url: outputSettings?.urlTestUrl ?? URL_TEST_URL,
       interval: outputSettings?.urlTestInterval ?? URL_TEST_INTERVAL_SEC,
       proxies: nodeNames,
+      ...providerUse,
     })
   }
-  if (!subscriptionGroupNames.has('PROXY')) {
-    defaultGroups.push({ name: 'PROXY', type: 'select', proxies: ['AUTO', ...nodeNames] })
+  if (generateGroups && !subscriptionGroupNames.has('PROXY') && !nodeNames.includes('PROXY')) {
+    defaultGroups.push({ name: 'PROXY', type: 'select', proxies: [...new Set(['AUTO', ...nodeNames])], ...providerUse })
   }
 
   const groups = [...subscriptionGroups.map((g) => applyUrlTest(fillProxies(g))), ...defaultGroups]
@@ -224,27 +245,24 @@ export function formatClashProxies(
   delete topLevel.dns
 
   const nameserver = parseDnsServers(outputSettings?.dnsServer ?? DEFAULT_DNS_SERVER)
+  const applyDns = !source || outputSettings?.dnsServer !== undefined
   const dns =
-    nameserver.length > 0
+    applyDns && nameserver.length > 0
       ? { enable: true, ...existingDns, nameserver }
-      : Object.keys(existingDns).length > 0
-        ? existingDns
-        : undefined
+      : source?.dns
 
   // dns 放在通用顶层字段之后、proxies 之前，避免落到文件末尾
   const output: Record<string, unknown> = {
+    ...source,
     ...topLevel,
-    ...(dns ? { dns } : {}),
+    ...(dns !== undefined ? { dns } : {}),
     proxies,
     'proxy-groups': groups,
   }
-  if (updateInterval) {
-    const intervalValue = updateInterval === 'auto' ? MANAGED_CONFIG_INTERVAL_SEC : updateInterval
-    output['profile'] = { ...(output['profile'] as Record<string, unknown> ?? {}), 'auto-update-interval': intervalValue }
-  }
-  if (extras?.rules && extras.rules.length > 0) {
+  if (extras?.rules !== undefined) {
     output.rules = extras.rules
   }
 
+  validateClashConfig(output)
   return stringify(output)
 }

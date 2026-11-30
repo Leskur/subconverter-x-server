@@ -23,9 +23,10 @@ export function getOpenApiSpec(serverUrl: string): Record<string, unknown> {
           description:
             '获取订阅链接并转换为目标客户端格式。若无法识别客户端类型且未传 target，后端将原样透传订阅链接内容（text/plain）。\n\n' +
             '**target 与输出格式**\n' +
-            '- `clash` / `mihomo` / `clash.meta`：Clash YAML（`application/yaml`）\n' +
-            '- `surge` / `shadowrocket`：Surge INI（`text/plain`）\n' +
-            '- `surfboard` / `loon` / `quanx`：各客户端 INI（`text/plain`）',
+            '- `clash` / `mihomo` / `clash.meta` / `shadowrocket`：Clash YAML（`application/yaml`；Shadowrocket 家屏订阅）\n' +
+            '- `surge`：Surge INI（`text/plain`）\n' +
+            '- `surfboard` / `loon` / `quanx`：各客户端 INI（`text/plain`）\n\n' +
+            'Clash 输出保留源节点完整字段，支持纯 proxy-providers 配置。完整源配置的分组、规则、DNS 和测速参数默认保留；已保存的本地配置按字段覆盖。节点列表补充默认模板与分流。输出前校验本地引用与静态循环；不替代 Mihomo 协议校验。',
           parameters: [
             {
               name: 'url',
@@ -56,6 +57,12 @@ export function getOpenApiSpec(serverUrl: string): Record<string, unknown> {
           ],
           responses: {
             '200': {
+              headers: {
+                'profile-update-interval': {
+                  description: '仅 Clash 转换响应：订阅更新间隔提示，整数小时，向上取整且最少 1 小时；由支持该响应头的客户端处理。',
+                  schema: { type: 'integer', minimum: 1 },
+                },
+              },
               description:
                 '转换后的配置内容。Content-Type 取决于目标客户端：Clash 为 YAML，Surge / Surfboard / Loon / QuanX 为 INI；透传时为订阅链接原文（text/plain）。',
               content: {
@@ -452,7 +459,7 @@ export function getOpenApiSpec(serverUrl: string): Record<string, unknown> {
         put: {
           tags: ['输出设置'],
           summary: '保存通用输出设置',
-          description: '需要认证。未支持的字段在对应客户端输出中会自动忽略。',
+          description: '需要认证。仅持久化提交的字段并保留之前保存的字段；Clash 源配置只覆盖明确保存的字段，重置后恢复源设置优先。未支持的字段在对应客户端输出中会自动忽略。',
           security: [{ bearerAuth: [] }],
           requestBody: {
             required: true,

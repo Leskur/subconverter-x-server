@@ -9,6 +9,7 @@ import { rulesStore } from '../rules/store.js'
 import { outputSettingsStore } from '../output-settings/store.js'
 import { subscriptionStore } from '../subscription/store.js'
 import { templateStore } from './templates.js'
+import { resolveManagedConfigInterval } from './constants.js'
 
 const CLASH_SKIP_KEYS = new Set(['proxies', 'proxy-groups', 'rules'])
 
@@ -47,37 +48,46 @@ export async function convertSubscription(
     incomingHeaders: input.incomingHeaders,
     fetchUserAgent: input.fetchUserAgent,
   })
-  const { format, nodes, proxyGroups, rules, topLevel } = parseSubscription(body)
+  const { format, nodes, proxyGroups, rules, topLevel, clashSource } = parseSubscription(body)
+  const nodePayload = clashSource && !('proxy-groups' in clashSource) && !('rules' in clashSource)
 
-  if (nodes.length === 0) {
+  if (nodes.length === 0 && !(client === 'clash' && clashSource)) {
     throw new Error('No supported proxy nodes found in subscription')
   }
 
-  const rulesConfig = await rulesStore.get()
-  const expandedRules = await expandRulesetRefs(rulesConfig.rules)
-  const rulesForMerge = { ...rulesConfig, rules: expandedRules }
+  const rulesConfig = client === 'clash' && clashSource
+    ? (await rulesStore.getOverride()) ?? (nodePayload ? await rulesStore.getDefault() : null)
+    : await rulesStore.get()
+  const rulesForMerge = rulesConfig
+    ? { ...rulesConfig, rules: await expandRulesetRefs(rulesConfig.rules) }
+    : null
 
   let resolvedTopLevel = topLevel
   let resolvedProxyGroups = proxyGroups
   // Clash 模板仅补 Clash 输出所需的 topLevel / proxy-groups
   if (
     client === 'clash' &&
-    (!resolvedTopLevel || Object.keys(resolvedTopLevel).length === 0)
+    (!clashSource || nodePayload)
   ) {
     const tmpl = await loadClashTemplate()
-    resolvedTopLevel = tmpl.topLevel
-    if (!resolvedProxyGroups || resolvedProxyGroups.length === 0) {
+    resolvedTopLevel = { ...tmpl.topLevel, ...resolvedTopLevel }
+    if (!clashSource && (!resolvedProxyGroups || resolvedProxyGroups.length === 0)) {
       resolvedProxyGroups = tmpl.proxyGroups
     }
   }
 
+  const clashOutputOverrides = client === 'clash' && clashSource
+    ? await outputSettingsStore.getOverrides()
+    : undefined
   const extras: FormatExtras = {
     clashExtras: resolveClashExtras(rulesForMerge, {
+      source: client === 'clash' ? clashSource : undefined,
       proxyGroups: resolvedProxyGroups,
       rules,
       topLevel: resolvedTopLevel,
     }),
-    outputSettings: await outputSettingsStore.get(),
+    outputSettings: clashOutputOverrides === undefined ? await outputSettingsStore.get() : undefined,
+    clashOutputOverrides,
   }
 
   const subConfig = await subscriptionStore.get()
@@ -85,9 +95,12 @@ export async function convertSubscription(
 
   return {
     body: formatted.body,
+    headers: client === 'clash'
+      ? { 'profile-update-interval': String(Math.max(1, Math.ceil(resolveManagedConfigInterval(subConfig.updateInterval) / 3600))) }
+      : undefined,
     contentType: formatted.contentType,
     client,
-    nodeCount: nodes.length,
+    nodeCount: client === 'clash' && Array.isArray(clashSource?.proxies) ? clashSource.proxies.length : nodes.length,
     emittedCount: formatted.emittedCount,
     format,
     proxyGroupCount: extras.clashExtras?.proxyGroups?.length,

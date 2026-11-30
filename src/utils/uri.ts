@@ -24,6 +24,12 @@ export function parseQuery(search: string): Record<string, string> {
   return params
 }
 
+export function parseBooleanFlag(raw: unknown): boolean | undefined {
+  if (raw === true || raw === 1 || raw === '1' || raw === 'true') return true
+  if (raw === false || raw === 0 || raw === '0' || raw === 'false') return false
+  return undefined
+}
+
 export function decodeBase64Loose(input: string): string {
   const normalized = input.replace(/\s/g, '').replace(/-/g, '+').replace(/_/g, '/')
   const padding = normalized.length % 4

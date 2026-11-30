@@ -16,10 +16,10 @@ const STANDARD: readonly ProxyType[] = [
  */
 const CLIENT_CAPABILITIES: Record<ClientType, readonly ProxyType[]> = {
   clash: [...STANDARD, 'raw'],
-  // Surge / Shadowrocket：官方不支持 VLESS；输出为 Surge INI
+  // Surge：商店版仍为 5.x，VLESS 需 iOS 6.0+ / Mac 6.12+（Shadowrocket 别名已改映射到 clash）
   surge: ['shadowsocks', 'trojan', 'vmess', 'hysteria2'],
-  // Surfboard 对齐 Surge，暂不支持 VLESS
-  surfboard: ['shadowsocks', 'trojan', 'vmess', 'hysteria2'],
+  // Surfboard：官方已支持 VLESS（Surge 风格参数）
+  surfboard: [...STANDARD],
   loon: [...STANDARD],
   quanx: [...STANDARD],
 }

@@ -53,19 +53,21 @@ export interface ParseSubscriptionResult {
   proxyGroups?: unknown[]
   rules?: string[]
   topLevel?: Record<string, unknown>
+  clashSource?: Record<string, unknown>
 }
 
 export function parseSubscription(raw: string): ParseSubscriptionResult {
   const trimmed = raw.trim()
 
   const clash = parseClashConfig(trimmed)
-  if (clash.nodes.length > 0) {
+  if (clash.source) {
     return {
       format: 'clash',
       nodes: clash.nodes,
       proxyGroups: clash.proxyGroups,
       rules: clash.rules,
       topLevel: clash.topLevel,
+      clashSource: clash.source,
     }
   }
 

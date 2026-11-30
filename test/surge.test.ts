@@ -103,3 +103,44 @@ describe('formatProxies(surge)', () => {
     assert.doesNotMatch(result.body, /^proxies:/m)
   })
 })
+
+describe('formatProxies(surfboard)', () => {
+  it('emits VLESS with Surge-style parameters', () => {
+    const vlessNodes: ProxyNode[] = [
+      {
+        type: 'vless',
+        name: 'VLESS-WS',
+        server: 'vl.example.com',
+        port: 443,
+        uuid: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
+        network: 'ws',
+        security: 'tls',
+        sni: 'vl.example.com',
+        host: 'cdn.example.com',
+        path: '/vless',
+      },
+      {
+        type: 'vless',
+        name: 'VLESS-REALITY',
+        server: '203.0.113.10',
+        port: 443,
+        uuid: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
+        security: 'reality',
+        sni: 'cover.example',
+        flow: 'xtls-rprx-vision',
+        realityPublicKey: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+        realityShortId: 'abcd',
+      },
+    ]
+    const result = formatProxies(vlessNodes, 'surfboard')
+    assert.equal(result.emittedCount, 2)
+    assert.match(
+      result.body,
+      /VLESS-WS = vless, vl\.example\.com, 443, username=aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee, udp-relay=true, tls=true, sni=vl\.example\.com, ws=true, ws-path=\/vless, ws-headers=Host:cdn\.example\.com/,
+    )
+    assert.match(
+      result.body,
+      /VLESS-REALITY = vless, 203\.0\.113\.10, 443, username=aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee, udp-relay=true, reality-public-key=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA, reality-short-id=abcd, sni=cover\.example, flow=xtls-rprx-vision/,
+    )
+  })
+})

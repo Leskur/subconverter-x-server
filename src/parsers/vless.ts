@@ -1,5 +1,5 @@
 import type { VlessProxy } from '../core/types.js'
-import { decodeName, parseQuery } from '../utils/uri.js'
+import { decodeName, parseQuery, parseBooleanFlag } from '../utils/uri.js'
 
 export function parseVlessLine(line: string): VlessProxy | null {
   if (!line.startsWith('vless://')) return null
@@ -28,13 +28,14 @@ export function parseVlessLine(line: string): VlessProxy | null {
     flow: params.flow || undefined,
     network: params.type || 'tcp',
     security: params.security || undefined,
+    skipCertVerify: parseBooleanFlag(params.allowInsecure ?? params.insecure ?? params['skip-cert-verify']),
     sni: params.sni || params.peer || undefined,
     fingerprint: params.fp || undefined,
     alpn: params.alpn || undefined,
     host: params.host || undefined,
     path: params.path || undefined,
-    serviceName: params.serviceName || undefined,
-    packetEncoding: params.packetEncoding || undefined,
+    serviceName: params.serviceName || params['service-name'] || undefined,
+    packetEncoding: params.packetEncoding || params['packet-encoding'] || undefined,
     realityPublicKey: params.pbk || undefined,
     realityShortId: params.sid || undefined,
     realitySpiderX: params.spx || undefined,

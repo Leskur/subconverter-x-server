@@ -13,6 +13,7 @@ import type { ClashExtras } from '../rules/merge.js'
 export interface FormatExtras {
   clashExtras?: ClashExtras
   outputSettings?: OutputSettings
+  clashOutputOverrides?: Partial<OutputSettings>
 }
 
 export function formatProxies(
@@ -29,9 +30,11 @@ export function formatProxies(
   switch (client) {
     case 'clash':
       return {
-        body: formatClashProxies(usable, extras?.clashExtras, updateInterval, outputSettings),
+        body: formatClashProxies(usable, extras?.clashExtras, updateInterval, extras?.clashOutputOverrides ?? outputSettings),
         contentType: 'application/yaml; charset=utf-8',
-        emittedCount,
+        emittedCount: Array.isArray(extras?.clashExtras?.source?.proxies)
+          ? extras.clashExtras.source.proxies.length
+          : emittedCount,
       }
     case 'surge':
       return {

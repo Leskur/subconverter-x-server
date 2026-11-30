@@ -6,8 +6,9 @@ const CLIENT_ALIASES: Record<string, ClientType> = {
   'clash.meta': 'clash',
   'clash meta': 'clash',
   meta: 'clash',
+  shadowrocket: 'clash',
+  'shadow-rocket': 'clash',
   surge: 'surge',
-  shadowrocket: 'surge',
   surfboard: 'surfboard',
   loon: 'loon',
   quanx: 'quanx',
@@ -27,11 +28,18 @@ function detectClientFromUa(userAgent: string | undefined): ClientType | null {
   if (!userAgent) return null
   const ua = userAgent.toLowerCase()
 
-  if (ua.includes('clash.meta') || ua.includes('clash meta') || ua.includes('mihomo') || ua.includes('clash')) {
+  if (
+    ua.includes('clash.meta') ||
+    ua.includes('clash meta') ||
+    ua.includes('mihomo') ||
+    ua.includes('clash') ||
+    ua.includes('shadowrocket') ||
+    ua.includes('shadow-rocket')
+  ) {
     return 'clash'
   }
 
-  if (ua.includes('surge') || ua.includes('shadowrocket')) {
+  if (ua.includes('surge')) {
     return 'surge'
   }
 

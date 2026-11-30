@@ -7,6 +7,7 @@ export interface BaseProxy {
   name: string
   server: string
   port: number
+  skipCertVerify?: boolean
 }
 
 export interface VlessProxy extends BaseProxy {
@@ -47,6 +48,7 @@ export interface TrojanProxy extends BaseProxy {
   network?: string
   host?: string
   path?: string
+  serviceName?: string
 }
 
 export interface VmessProxy extends BaseProxy {
@@ -62,6 +64,7 @@ export interface VmessProxy extends BaseProxy {
   fingerprint?: string
   host?: string
   path?: string
+  serviceName?: string
 }
 
 export interface Hysteria2Proxy extends BaseProxy {
@@ -96,6 +99,7 @@ export interface ConvertInput {
 
 export interface ConvertResult {
   body: string
+  headers?: Record<string, string>
   contentType: string
   client: ClientType
   /** 从订阅链接解析到的节点数 */

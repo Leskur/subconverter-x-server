@@ -42,13 +42,18 @@ export class FileRulesStore {
   ) {}
 
   async get(): Promise<RulesConfig> {
+    return (await this.getOverride()) ?? defaultRules()
+  }
+
+  /** A missing file means no explicit override of upstream Clash rules. */
+  async getOverride(): Promise<RulesConfig | null> {
     try {
       const content = await readFile(this.userPath, 'utf8')
       return normalizeRules(parse(content))
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
     }
-    return defaultRules()
+    return null
   }
 
   async getDefault(): Promise<RulesConfig> {

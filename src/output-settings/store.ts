@@ -68,17 +68,40 @@ function normalizeSettings(raw: unknown): OutputSettings {
   }
 }
 
+function normalizeOverrides(raw: unknown): OutputSettingsInput {
+  const record = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
+  const settings = normalizeSettings(record)
+  const result: OutputSettingsInput = {}
+  const fields = {
+    urlTestUrl: 'url-test-url',
+    urlTestInterval: 'url-test-interval',
+    skipProxy: 'skip-proxy',
+    dnsServer: 'dns-server',
+  } as const
+  for (const key of Object.keys(fields) as (keyof OutputSettings)[]) {
+    if (record[key] !== undefined || record[fields[key]] !== undefined) {
+      Object.assign(result, { [key]: settings[key] })
+    }
+  }
+  return result
+}
+
 export class FileOutputSettingsStore {
   constructor(private readonly path = settingsPath()) {}
 
   async get(): Promise<OutputSettings> {
+    return { ...defaultOutputSettings(), ...await this.getOverrides() }
+  }
+
+  /** Only persisted fields may override settings in an upstream Clash document. */
+  async getOverrides(): Promise<OutputSettingsInput> {
     try {
       const content = await readFile(this.path, 'utf8')
-      return normalizeSettings(parse(content))
+      return normalizeOverrides(parse(content))
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
     }
-    return defaultOutputSettings()
+    return {}
   }
 
   async getDefault(): Promise<OutputSettings> {
@@ -86,20 +109,17 @@ export class FileOutputSettingsStore {
   }
 
   async save(input: OutputSettingsInput): Promise<OutputSettings> {
-    const existing = await this.get()
-    const config = normalizeSettings({
-      urlTestUrl: input.urlTestUrl ?? existing.urlTestUrl,
-      urlTestInterval: input.urlTestInterval ?? existing.urlTestInterval,
-      skipProxy: input.skipProxy ?? existing.skipProxy,
-      dnsServer: input.dnsServer ?? existing.dnsServer,
-    })
+    const existing = await this.getOverrides()
+    const changes = Object.fromEntries(Object.entries(input).filter(([, value]) => value !== undefined))
+    const overrides = normalizeOverrides({ ...existing, ...changes })
+    const config = { ...defaultOutputSettings(), ...overrides }
 
     await mkdir(dirname(this.path), { recursive: true })
     const yaml = stringify({
-      'url-test-url': config.urlTestUrl,
-      'url-test-interval': config.urlTestInterval,
-      'skip-proxy': config.skipProxy,
-      'dns-server': config.dnsServer,
+      'url-test-url': overrides.urlTestUrl,
+      'url-test-interval': overrides.urlTestInterval,
+      'skip-proxy': overrides.skipProxy,
+      'dns-server': overrides.dnsServer,
     })
     await writeFile(this.path, yaml, 'utf8')
     return config

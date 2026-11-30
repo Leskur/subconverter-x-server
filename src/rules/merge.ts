@@ -1,6 +1,8 @@
 import type { RulesConfig, RulesMergeMode } from './types.js'
 
 export interface ClashExtras {
+  /** Original Clash document; its nodes do not pass through the lossy cross-client model. */
+  source?: Record<string, unknown>
   proxyGroups?: unknown[]
   rules?: string[]
   topLevel?: Record<string, unknown>
@@ -50,6 +52,7 @@ export function resolveClashExtras(
   subscription?: ClashExtras,
 ): ClashExtras {
   return {
+    source: subscription?.source,
     proxyGroups: subscription?.proxyGroups,
     rules: rulesConfig
       ? mergeRules(rulesConfig.rules, subscription?.rules, rulesConfig.rulesMerge)

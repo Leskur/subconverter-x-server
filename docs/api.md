@@ -40,8 +40,8 @@
 
 | 值 | 客户端 |
 |---|---|
-| `clash` / `mihomo` / `clash.meta` / `meta` | Clash / Clash Meta / Mihomo |
-| `surge` / `shadowrocket` | Surge / Shadowrocket（Surge INI） |
+| `clash` / `mihomo` / `clash.meta` / `meta` / `shadowrocket` / `shadow-rocket` | Clash / Clash Meta / Mihomo；Shadowrocket 家屏订阅也映射到此 |
+| `surge` | Surge（Surge INI）；若要用 Surge 风格 Config，请显式指定 |
 | `surfboard` | Surfboard |
 | `loon` | Loon |
 | `quanx` / `quantumult` / `quantumult x` | Quantumult X |
@@ -74,9 +74,18 @@ curl "http://localhost:15500/sub?url=https://example.com/sub&target=clash&ua=cla
 **行为说明**
 
 - 若无法识别输出客户端（未传 `target` 且 UA 无法匹配），后端将**原样透传**订阅链接内容（不转换）
-- 转换时若解析不到节点，且输出客户端有预设 UA、且与第一次实际使用的 UA 不同，会再用该预设 UA 请求一次订阅链接
-- 若订阅链接返回 Clash YAML，后端会解析节点和代理组，透传订阅链接代理组并在缺失时补充 `PROXY` 和 `AUTO`
+- 拉取上游使用 `ua` 或入站 UA；解析失败时不会自动切换 UA 重试
+- Clash YAML → Clash 输出直接保留原始节点对象，避免 TLS、gRPC、WebSocket、Reality、插件等高级字段丢失；其他客户端仍使用各自的节点转换模型
+- 支持纯 `proxy-providers` 的 Clash 配置；服务端不展开远程 Provider，由 Clash/Mihomo 客户端加载。该类配置没有可转换的本地节点时，不能输出为其他客户端格式
+- 完整 Clash 源配置默认保留分组、规则、DNS 和测速参数；不会向已有源分组注入 `AUTO` 或全部节点，也不会用内置默认值覆盖上游设置
+- 已保存的 `rules.yaml` 按合并模式处理源规则；`output-settings.yaml` 只覆盖明确保存的字段。旧文件里已有的字段仍视为显式覆盖
+- URI/Base64 节点列表，以及未提供 `proxy-groups` 和 `rules` 的节点/Provider YAML，补充默认模板、分组和规则；Provider 默认组通过 `use` 引入对应集合
+- Clash 输出前检查节点/分组重名、静态引用缺失、Provider/规则集合/子规则引用和静态引用循环；发现问题返回 400。该检查不替代 Mihomo 协议参数校验，也不加载远程集合
 - 输出前按客户端能力表过滤不支持的协议；`raw`（未知类型）仅在 Clash 输出中保留
+
+**Clash 更新间隔**
+
+Clash 转换响应使用 `profile-update-interval` 响应头提示订阅更新间隔，单位为整数小时（由秒向上取整，至少 1 小时）。`auto` 对应 `12`。是否自动更新取决于客户端是否支持该响应头及其本地设置。不会再向 YAML 写入非 Mihomo 内核配置项 `profile.auto-update-interval`。
 
 ---
 
@@ -133,9 +142,11 @@ curl "http://localhost:15500/sub?url=https://example.com/sub&target=clash&ua=cla
 ```
 
 - `rulesMerge`：规则合并模式
-  - `replace`：替换默认规则
-  - `prepend`：插入到默认规则之前
-  - `append`：追加到默认规则之后
+  - `replace`：替换上游规则
+  - `prepend`：插入到上游规则之前
+  - `append`：追加到上游规则之后；合并后的 `MATCH` 规则放到末尾
+
+Clash 完整配置在没有 `rules.yaml` 时保留源规则，`GET /api/rules` 返回的内置默认值不会自动覆盖它。保存后开始按上述模式覆盖；`POST /api/rules/reset` 删除覆盖配置，恢复源规则优先。节点列表没有分流配置时使用内置默认规则。
 
 ---
 
@@ -232,6 +243,8 @@ curl "http://localhost:15500/sub?url=https://example.com/sub&target=clash&ua=cla
 跨客户端共享的输出默认值，存储在 `output-settings.yaml`。  
 未支持该字段的客户端会自动忽略。订阅自动更新间隔仍使用 `/api/subscription`。
 
+对于 Clash 源配置，仅文件中明确保存的字段覆盖上游值；未保存的字段保留源设置。部分更新只持久化已提交的字段，并保留之前已保存的字段，不会把其他内置默认值一起写成覆盖项。旧版本生成的文件中已有的字段继续视为显式设置。`GET` 仍返回包含内置默认值的完整设置供管理界面展示，`POST /api/output-settings/reset` 清除覆盖项。
+
 ### `GET /api/output-settings`
 
 获取当前设置。
@@ -289,9 +302,9 @@ Token 来源：
 
 | ClientType | 输出格式 | 说明 |
 |---|---|---|
-| `clash` | YAML | Clash / Clash Meta / Mihomo |
-| `surge` | INI | Surge 配置格式；Shadowrocket 也映射到此 |
-| `surfboard` | INI | Surfboard |
+| `clash` | YAML | Clash / Clash Meta / Mihomo；`shadowrocket` / `shadow-rocket` 别名映射到此（家屏订阅） |
+| `surge` | INI | Surge 配置格式 |
+| `surfboard` | INI | Surfboard（Surge 风格 `[Proxy]`，含 VLESS） |
 | `loon` | INI | Loon |
 | `quanx` | INI | Quantumult X |
 
@@ -305,9 +318,11 @@ Token 来源：
 |---|---|---|---|---|---|---|
 | `clash` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `surge` | ✓ | ✓ | ✓ | ✓ | | |
-| `surfboard` | ✓ | ✓ | ✓ | ✓ | | |
+| `surfboard` | ✓ | ✓ | ✓ | ✓ | ✓ | |
 | `loon` | ✓ | ✓ | ✓ | ✓ | ✓ | |
 | `quanx` | ✓ | ✓ | ✓ | ✓ | ✓ | |
+
+> `surge` 不含 VLESS：商店版仍为 Surge 5，手册标注 VLESS 需 iOS 6.0+ / Mac 6.12+。Shadowrocket 家屏订阅走 `clash` YAML；若需要 Surge 风格 Config，请显式 `target=surge`。
 
 ---
 
