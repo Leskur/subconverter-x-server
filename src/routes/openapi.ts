@@ -12,7 +12,7 @@ export function getOpenApiSpec(serverUrl: string): Record<string, unknown> {
     tags: [
       { name: '订阅转换', description: '订阅链接转换与输出' },
       { name: '系统', description: '健康检查、版本与管理元信息' },
-      { name: '规则', description: '自定义规则与规则集管理' },
+      { name: '规则', description: '合成节点列表时使用的自定义规则' },
       { name: '输出设置', description: '跨客户端通用输出默认值' },
     ],
     paths: {
@@ -196,10 +196,6 @@ export function getOpenApiSpec(serverUrl: string): Record<string, unknown> {
                     type: 'object',
                     properties: {
                       rules: { type: 'array', items: { type: 'string' } },
-                      rulesMerge: {
-                        type: 'string',
-                        enum: ['replace', 'prepend', 'append'],
-                      },
                     },
                   },
                 },
@@ -235,11 +231,6 @@ export function getOpenApiSpec(serverUrl: string): Record<string, unknown> {
                       items: { type: 'string' },
                       description: '规则列表',
                     },
-                    rulesMerge: {
-                      type: 'string',
-                      enum: ['replace', 'prepend', 'append'],
-                      description: '合并模式',
-                    },
                   },
                 },
               },
@@ -254,7 +245,6 @@ export function getOpenApiSpec(serverUrl: string): Record<string, unknown> {
                     type: 'object',
                     properties: {
                       rules: { type: 'array', items: { type: 'string' } },
-                      rulesMerge: { type: 'string' },
                     },
                   },
                 },
@@ -287,7 +277,6 @@ export function getOpenApiSpec(serverUrl: string): Record<string, unknown> {
                     type: 'object',
                     properties: {
                       rules: { type: 'array', items: { type: 'string' } },
-                      rulesMerge: { type: 'string' },
                     },
                   },
                 },
@@ -322,7 +311,6 @@ export function getOpenApiSpec(serverUrl: string): Record<string, unknown> {
                     type: 'object',
                     properties: {
                       rules: { type: 'array', items: { type: 'string' } },
-                      rulesMerge: { type: 'string' },
                     },
                   },
                 },
@@ -353,102 +341,6 @@ export function getOpenApiSpec(serverUrl: string): Record<string, unknown> {
           },
         },
       },
-      '/api/rulesets': {
-        get: {
-          tags: ['规则'],
-          summary: '获取所有自定义规则集',
-          responses: {
-            '200': {
-              description: '规则集列表',
-              content: {
-                'application/json': {
-                  schema: {
-                    type: 'array',
-                    items: {
-                      type: 'object',
-                      properties: {
-                        id: { type: 'string' },
-                        name: { type: 'string' },
-                        rules: {
-                          type: 'array',
-                          items: {
-                            type: 'object',
-                            properties: {
-                              type: { type: 'string' },
-                              content: { type: 'string' },
-                              policy: { type: 'string' },
-                            },
-                          },
-                        },
-                        createdAt: { type: 'number' },
-                      },
-                    },
-                  },
-                },
-              },
-            },
-          },
-        },
-        put: {
-          tags: ['规则'],
-          summary: '保存自定义规则集列表（整体替换）',
-          description: '需要认证（Bearer token：ADMIN_TOKEN 或首次启动自动生成的 token）',
-          security: [{ bearerAuth: [] }],
-          requestBody: {
-            required: true,
-            content: {
-              'application/json': {
-                schema: {
-                  type: 'array',
-                  items: {
-                    type: 'object',
-                    properties: {
-                      id: { type: 'string' },
-                      name: { type: 'string' },
-                      rules: {
-                        type: 'array',
-                        items: {
-                          type: 'object',
-                          properties: {
-                            type: { type: 'string' },
-                            content: { type: 'string' },
-                            policy: { type: 'string' },
-                          },
-                        },
-                      },
-                      createdAt: { type: 'number' },
-                    },
-                  },
-                },
-              },
-            },
-          },
-          responses: {
-            '200': {
-              description: '保存后的规则集列表',
-              content: {
-                'application/json': {
-                  schema: {
-                    type: 'array',
-                    items: { type: 'object' },
-                  },
-                },
-              },
-            },
-            '401': {
-              description: '未授权',
-              content: {
-                'application/json': {
-                  schema: {
-                    type: 'object',
-                    properties: { error: { type: 'string' } },
-                  },
-                },
-              },
-            },
-          },
-        },
-      },
       '/api/output-settings': {
         get: {
           tags: ['输出设置'],
@@ -463,7 +355,6 @@ export function getOpenApiSpec(serverUrl: string): Record<string, unknown> {
                     properties: {
                       urlTestUrl: { type: 'string' },
                       urlTestInterval: { type: 'number' },
-                      skipProxy: { type: 'string' },
                       dnsServer: { type: 'string' },
                     },
                   },
@@ -486,7 +377,6 @@ export function getOpenApiSpec(serverUrl: string): Record<string, unknown> {
                   properties: {
                     urlTestUrl: { type: 'string' },
                     urlTestInterval: { type: 'number', minimum: 60 },
-                    skipProxy: { type: 'string' },
                     dnsServer: { type: 'string' },
                   },
                 },

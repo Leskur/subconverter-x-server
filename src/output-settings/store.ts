@@ -3,7 +3,6 @@ import { dirname, join } from 'node:path'
 import { parse, stringify } from 'yaml'
 import {
   DEFAULT_DNS_SERVER,
-  DEFAULT_SKIP_PROXY,
   URL_TEST_INTERVAL_SEC,
   URL_TEST_URL,
 } from '../core/constants.js'
@@ -18,7 +17,6 @@ export function defaultOutputSettings(): OutputSettings {
   return {
     urlTestUrl: URL_TEST_URL,
     urlTestInterval: URL_TEST_INTERVAL_SEC,
-    skipProxy: DEFAULT_SKIP_PROXY,
     dnsServer: DEFAULT_DNS_SERVER,
   }
 }
@@ -43,13 +41,6 @@ function normalizeSettings(raw: unknown): OutputSettings {
         ? String(record['url-test-url']).trim()
         : defaults.urlTestUrl
 
-  const skipProxy =
-    typeof record.skipProxy === 'string'
-      ? record.skipProxy.trim()
-      : typeof record['skip-proxy'] === 'string'
-        ? String(record['skip-proxy']).trim()
-        : defaults.skipProxy
-
   const dnsServer =
     typeof record.dnsServer === 'string'
       ? record.dnsServer.trim()
@@ -63,7 +54,6 @@ function normalizeSettings(raw: unknown): OutputSettings {
       record.urlTestInterval ?? record['url-test-interval'],
       defaults.urlTestInterval,
     ),
-    skipProxy: skipProxy || defaults.skipProxy,
     dnsServer: dnsServer || defaults.dnsServer,
   }
 }
@@ -75,7 +65,6 @@ function normalizeOverrides(raw: unknown): OutputSettingsInput {
   const fields = {
     urlTestUrl: 'url-test-url',
     urlTestInterval: 'url-test-interval',
-    skipProxy: 'skip-proxy',
     dnsServer: 'dns-server',
   } as const
   for (const key of Object.keys(fields) as (keyof OutputSettings)[]) {
@@ -93,7 +82,6 @@ export class FileOutputSettingsStore {
     return { ...defaultOutputSettings(), ...await this.getOverrides() }
   }
 
-  /** Only persisted fields may override settings in an upstream Clash document. */
   async getOverrides(): Promise<OutputSettingsInput> {
     try {
       const content = await readFile(this.path, 'utf8')
@@ -118,7 +106,6 @@ export class FileOutputSettingsStore {
     const yaml = stringify({
       'url-test-url': overrides.urlTestUrl,
       'url-test-interval': overrides.urlTestInterval,
-      'skip-proxy': overrides.skipProxy,
       'dns-server': overrides.dnsServer,
     })
     await writeFile(this.path, yaml, 'utf8')

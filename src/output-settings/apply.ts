@@ -15,8 +15,8 @@ export function parseDnsServers(raw?: string): string[] {
  * 从 skip-proxy 风格列表提取 CIDR/IP，供 QuanX excluded_routes 使用。
  * 主机名（localhost、*.local 等）会被丢弃。
  */
-export function skipProxyToCidrs(raw?: string): string[] {
-  const value = (raw ?? DEFAULT_SKIP_PROXY).trim()
+export function skipProxyToCidrs(raw: string = DEFAULT_SKIP_PROXY): string[] {
+  const value = raw.trim()
   if (!value) return []
   return value
     .split(',')
@@ -33,10 +33,6 @@ export function skipProxyToCidrs(raw?: string): string[] {
 
 export function resolveDnsServer(settings?: Pick<OutputSettings, 'dnsServer'>): string {
   return settings?.dnsServer?.trim() || DEFAULT_DNS_SERVER
-}
-
-export function resolveSkipProxy(settings?: Pick<OutputSettings, 'skipProxy'>): string {
-  return settings?.skipProxy?.trim() || DEFAULT_SKIP_PROXY
 }
 
 /** Clash `dns.nameserver` as a comma-separated list, for INI `dns-server`. */

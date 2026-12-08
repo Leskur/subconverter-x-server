@@ -44,10 +44,6 @@ app.put('/', async (c) => {
     }
   }
 
-  if (body.skipProxy !== undefined && typeof body.skipProxy !== 'string') {
-    return c.json({ error: 'skipProxy 必须是字符串' }, 400)
-  }
-
   if (body.dnsServer !== undefined) {
     if (typeof body.dnsServer !== 'string' || !body.dnsServer.trim()) {
       return c.json({ error: 'dnsServer 不能为空' }, 400)

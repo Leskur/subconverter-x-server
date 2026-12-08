@@ -16,7 +16,7 @@ import type { RulesConfig } from '../src/rules/types.js'
 import type { OutputSettingsInput } from '../src/output-settings/types.js'
 
 const node = { name: 'HK', type: 'ss', server: 'example.com', port: 8388, cipher: 'aes-128-gcm', password: 'secret' }
-const defaults: RulesConfig = { rules: ['GEOIP,CN,DIRECT', 'MATCH,PROXY'], rulesMerge: 'replace' }
+const defaults: RulesConfig = { rules: ['GEOIP,CN,DIRECT', 'MATCH,PROXY'] }
 
 describe('Clash conversion', () => {
   let source: string
@@ -154,7 +154,7 @@ describe('Clash conversion', () => {
 
   it('does not overlay local DNS, url-test or rules onto a complete profile', async () => {
     overrides = { urlTestInterval: 120, dnsServer: '8.8.8.8' }
-    ruleOverride = { rules: ['MATCH,DIRECT'], rulesMerge: 'replace' }
+    ruleOverride = { rules: ['MATCH,DIRECT'] }
     const dns = { nameserver: ['https://dns.example.com/query'], fallback: ['1.1.1.1'] }
     const config = {
       proxies: [node], dns,

@@ -39,7 +39,6 @@ describe('output settings store', () => {
       const saved = await store.save({
         urlTestUrl: 'http://www.gstatic.com/generate_204',
         urlTestInterval: 120,
-        skipProxy: '127.0.0.1, localhost',
         dnsServer: '8.8.8.8',
       })
       assert.equal(saved.dnsServer, '8.8.8.8')
@@ -57,7 +56,6 @@ describe('output settings store', () => {
 const customSettings = {
   urlTestUrl: 'http://www.gstatic.com/generate_204',
   urlTestInterval: 120,
-  skipProxy: '127.0.0.1, localhost',
   dnsServer: '8.8.8.8',
 }
 

@@ -135,17 +135,11 @@ Clash 转换响应使用 `profile-update-interval` 响应头提示订阅更新�
     "DOMAIN-SUFFIX,google.com,PROXY",
     "GEOIP,CN,DIRECT",
     "MATCH,PROXY"
-  ],
-  "rulesMerge": "replace"
+  ]
 }
 ```
 
-- `rulesMerge`：规则合并模式
-  - `replace`：替换上游规则
-  - `prepend`：插入到上游规则之前
-  - `append`：追加到上游规则之后；合并后的 `MATCH` 规则放到末尾
-
-这些规则只用于合成节点列表。完整机场配置（源里已有 `proxy-groups` 或 `rules`）不会套用 `rules.yaml`。`rulesMerge` 仍会保存，但转换时不再把本地规则叠到完整配置上。
+这些规则只用于合成节点列表。完整机场配置（源里已有 `proxy-groups` 或 `rules`）不会套用 `rules.yaml`。
 
 ---
 
@@ -160,89 +154,29 @@ Clash 转换响应使用 `profile-update-interval` 响应头提示订阅更新�
   "rules": [
     "DOMAIN-SUFFIX,google.com,PROXY",
     "GEOIP,CN,DIRECT"
-  ],
-  "rulesMerge": "replace"
+  ]
 }
 ```
 
 | 字段 | 类型 | 必填 | 说明 |
 |---|---|---|---|
 | `rules` | string[] | 否 | 规则列表 |
-| `rulesMerge` | string | 否 | 合并模式：`replace` / `prepend` / `append` |
 
 **响应**
 
 ```json
 {
-  "rules": [...],
-  "rulesMerge": "replace"
+  "rules": [...]
 }
 ```
 
----
-
-## 自定义规则集
-
-自定义规则集是管理端的**预设库**：前端插入规则时会把条目内联进 `/api/rules`，**不参与** `/sub` 转换管道。  
-转换时仍会展开规则行里的远端引用 `rule-set:<url>,<policy>`（见 `expandRulesetRefs`）。
-
-### `GET /api/rulesets`
-
-获取所有自定义规则集。
-
-**响应**
-
-```json
-[
-  {
-    "id": "rule-001",
-    "name": "广告拦截",
-    "rules": [
-      { "type": "DOMAIN-SUFFIX", "content": "doubleclick.net", "policy": "REJECT" }
-    ],
-    "createdAt": 1719024000000
-  }
-]
-```
-
----
-
-### `PUT /api/rulesets`
-
-保存自定义规则集列表（整体替换）。**需要认证**。
-
-**请求体**
-
-```json
-[
-  {
-    "id": "rule-001",
-    "name": "广告拦截",
-    "rules": [
-      { "type": "DOMAIN-SUFFIX", "content": "doubleclick.net", "policy": "REJECT" }
-    ],
-    "createdAt": 1719024000000
-  }
-]
-```
-
-| 字段 | 类型 | 必填 | 说明 |
-|---|---|---|---|
-| `id` | string | 是 | 规则集唯一标识 |
-| `name` | string | 是 | 规则集名称 |
-| `rules` | object[] | 是 | 规则列表 |
-| `rules[].type` | string | 是 | 规则类型，如 `DOMAIN-SUFFIX`、`IP-CIDR` 等 |
-| `rules[].content` | string | 是 | 规则内容 |
-| `rules[].policy` | string | 是 | 策略，如 `PROXY`、`DIRECT`、`REJECT` |
-| `createdAt` | number | 是 | 创建时间戳（毫秒） |
-
-**响应**：同请求体，返回保存后的完整列表。
+规则行里的远端引用 `RULE-SET,<url>,<policy>` 在合成时仍会展开。
 
 ---
 
 ## 通用输出设置
 
-节点列表合成时使用的 DNS 和测速默认值，存储在 `output-settings.yaml`。完整机场配置不会套用这些项。订阅自动更新间隔使用 `/api/subscription`，对所有订阅生效。绕过列表不再作为可配置项，INI 输出写入固定缺省。
+节点列表合成时使用的 DNS 和测试地址默认值，存储在 `output-settings.yaml`。完整机场配置不会套用这些项。订阅自动更新间隔使用 `/api/subscription`，对所有订阅生效。绕过列表用固定缺省，不作为可配置项。
 
 ### `GET /api/output-settings`
 
@@ -254,16 +188,14 @@ Clash 转换响应使用 `profile-update-interval` 响应头提示订阅更新�
 {
   "urlTestUrl": "http://www.gstatic.com/generate_204",
   "urlTestInterval": 300,
-  "skipProxy": "127.0.0.1, 192.168.0.0/16, 10.0.0.0/8, 172.16.0.0/12, localhost, *.local",
   "dnsServer": "223.5.5.5, 119.29.29.29"
 }
 ```
 
 | 字段 | 说明 | 主要生效客户端 |
 |---|---|---|
-| `urlTestUrl` | 合成配置里 AUTO 组的测速地址 | 节点列表 |
-| `urlTestInterval` | 测速间隔（秒，≥60） | 节点列表 |
-| `skipProxy` | 已忽略；输出使用固定缺省 | — |
+| `urlTestUrl` | 合成配置里 AUTO 组的测试地址 | 节点列表 |
+| `urlTestInterval` | 测试间隔（秒，≥60） | 节点列表 |
 | `dnsServer` | 合成配置的 DNS | 节点列表 |
 
 ### `PUT /api/output-settings`
