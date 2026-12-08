@@ -26,7 +26,7 @@ export function getOpenApiSpec(serverUrl: string): Record<string, unknown> {
             '- `clash` / `mihomo` / `clash.meta` / `shadowrocket`：Clash YAML（`application/yaml`；Shadowrocket 家屏订阅）\n' +
             '- `surge`：Surge INI（`text/plain`）\n' +
             '- `surfboard` / `loon` / `quanx`：各客户端 INI（`text/plain`）\n\n' +
-            'Clash 输出保留源节点完整字段，支持纯 proxy-providers 配置。完整源配置的分组、规则、DNS 和测速参数默认保留；已保存的本地配置按字段覆盖。节点列表补充默认模板与分流。输出前校验本地引用与静态循环；不替代 Mihomo 协议校验。',
+            'Clash 输出保留源节点完整字段，支持纯 proxy-providers 配置。完整配置透传或翻译源分组和源规则，本地规则与 DNS/测速不覆盖。节点列表才合成 PROXY/AUTO 与本地规则。输出前校验本地引用与静态循环；不替代 Mihomo 协议校验。',
           parameters: [
             {
               name: 'url',

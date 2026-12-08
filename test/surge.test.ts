@@ -105,6 +105,81 @@ describe('formatProxies(surge)', () => {
 })
 
 describe('formatProxies(surfboard)', () => {
+  it('maps Clash proxy-groups onto Surfboard [Proxy Group] lines', () => {
+    const result = formatProxies(
+      [
+        {
+          type: 'shadowsocks',
+          name: 'HK',
+          server: 'example.com',
+          port: 8388,
+          method: 'aes-128-gcm',
+          password: 'secret',
+        },
+        {
+          type: 'trojan',
+          name: 'US',
+          server: 'us.example.com',
+          port: 443,
+          password: 'pass',
+        },
+      ],
+      'surfboard',
+      {
+        clashExtras: {
+          proxyGroups: [
+            { name: '选择', type: 'select', proxies: ['HK', 'US', 'DIRECT'] },
+            {
+              name: '测速',
+              type: 'url-test',
+              proxies: ['HK', 'US'],
+              url: 'https://www.gstatic.com/generate_204',
+              interval: 900,
+              tolerance: 50,
+            },
+            { name: '回退', type: 'fallback', proxies: ['US', 'HK'], url: 'http://cp.cloudflare.com/generate_204' },
+            { name: '机场', type: 'select', proxies: [], use: ['provider'], filter: 'HK|US' },
+          ],
+          rules: ['DOMAIN-SUFFIX,google.com,选择', 'MATCH,选择'],
+        },
+      },
+    )
+
+    assert.match(result.body, /选择 = select, HK, US, DIRECT/)
+    assert.match(
+      result.body,
+      /测速 = url-test, HK, US, url=http:\/\/www\.gstatic\.com\/generate_204, interval=900, tolerance=50/,
+    )
+    assert.match(result.body, /回退 = fallback, US, HK, url=http:\/\/cp\.cloudflare\.com\/generate_204, interval=300/)
+    assert.match(result.body, /机场 = select, include-all-proxies=true, policy-regex-filter=HK\|US/)
+    assert.doesNotMatch(result.body, /^PROXY = /m)
+    assert.match(result.body, /FINAL,选择/)
+  })
+
+  it('does not add a duplicate PROXY group when the source already has one', () => {
+    const result = formatProxies(
+      [
+        {
+          type: 'shadowsocks',
+          name: 'HK',
+          server: 'example.com',
+          port: 8388,
+          method: 'aes-128-gcm',
+          password: 'secret',
+        },
+      ],
+      'surfboard',
+      {
+        clashExtras: {
+          proxyGroups: [{ name: 'PROXY', type: 'select', proxies: ['HK', 'DIRECT'] }],
+          rules: ['MATCH,PROXY'],
+        },
+      },
+    )
+    assert.match(result.body, /^PROXY = select, HK, DIRECT/m)
+    assert.equal([...result.body.matchAll(/^PROXY = /gm)].length, 1)
+  })
+
   it('emits VLESS with Surge-style parameters', () => {
     const vlessNodes: ProxyNode[] = [
       {

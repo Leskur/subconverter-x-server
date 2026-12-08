@@ -38,3 +38,13 @@ export function resolveDnsServer(settings?: Pick<OutputSettings, 'dnsServer'>): 
 export function resolveSkipProxy(settings?: Pick<OutputSettings, 'skipProxy'>): string {
   return settings?.skipProxy?.trim() || DEFAULT_SKIP_PROXY
 }
+
+/** Clash `dns.nameserver` as a comma-separated list, for INI `dns-server`. */
+export function nameserverFromClash(topLevel?: Record<string, unknown>): string | undefined {
+  const dns = topLevel?.dns
+  if (!dns || typeof dns !== 'object' || Array.isArray(dns)) return undefined
+  const nameserver = (dns as Record<string, unknown>).nameserver
+  if (Array.isArray(nameserver) && nameserver.length > 0) return nameserver.map(String).join(', ')
+  if (typeof nameserver === 'string' && nameserver.trim()) return nameserver.trim()
+  return undefined
+}

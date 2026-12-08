@@ -46,15 +46,10 @@ async function loadClashTemplate(): Promise<ClashTemplateExtras> {
   }
 }
 
-async function resolveRulesForMerge(
-  client: ClientType,
-  clashSource: Record<string, unknown> | undefined,
-  nodePayload: boolean,
-) {
-  const rulesConfig = client === 'clash' && clashSource
-    ? (await rulesStore.getOverride()) ?? (nodePayload ? await rulesStore.getDefault() : null)
-    : await rulesStore.get()
-  if (!rulesConfig) return null
+/** Local rules only apply when synthesizing a node list. Complete profiles keep source rules. */
+async function resolveRulesForMerge(synthesize: boolean) {
+  if (!synthesize) return null
+  const rulesConfig = await rulesStore.get()
   return { ...rulesConfig, rules: await expandRulesetRefs(rulesConfig.rules) }
 }
 
@@ -85,13 +80,12 @@ export async function resolveConvertContext(
 ): Promise<ConvertContext> {
   const clashSource = slice.clashSource
   const nodePayload = Boolean(clashSource && !('proxy-groups' in clashSource) && !('rules' in clashSource))
+  const synthesize = !clashSource || nodePayload
 
-  const useClashOverrides = client === 'clash' && Boolean(clashSource)
-  const [rulesForMerge, layers, clashOutputOverrides, outputSettings, subConfig] = await Promise.all([
-    resolveRulesForMerge(client, clashSource, nodePayload),
+  const [rulesForMerge, layers, outputSettings, subConfig] = await Promise.all([
+    resolveRulesForMerge(synthesize),
     resolveTemplateLayers(client, clashSource, nodePayload, slice),
-    useClashOverrides ? outputSettingsStore.getOverrides() : Promise.resolve(undefined),
-    useClashOverrides ? Promise.resolve(undefined) : outputSettingsStore.get(),
+    synthesize ? outputSettingsStore.get() : Promise.resolve(undefined),
     subscriptionStore.get(),
   ])
 
@@ -103,7 +97,6 @@ export async function resolveConvertContext(
       topLevel: layers.topLevel,
     }),
     outputSettings,
-    clashOutputOverrides,
   }
 
   return {

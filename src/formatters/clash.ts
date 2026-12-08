@@ -198,8 +198,10 @@ export function formatClashProxies(
     return g
   }
 
+  const synthesize = !source || (!('proxy-groups' in source) && !('rules' in source))
+
   const applyUrlTest = (group: unknown): unknown => {
-    if (!group || typeof group !== 'object') return group
+    if (!synthesize || !group || typeof group !== 'object') return group
     const g = group as Record<string, unknown>
     if (g['type'] !== 'url-test') return group
     return {
@@ -218,7 +220,7 @@ export function formatClashProxies(
   )
 
   const defaultGroups: unknown[] = []
-  const generateGroups = !source || (!('proxy-groups' in source) && !('rules' in source))
+  const generateGroups = synthesize
   const providerNames = Object.keys((extras?.topLevel?.['proxy-providers'] ?? {}) as object)
   const providerUse = providerNames.length ? { use: providerNames } : {}
   if (generateGroups && !subscriptionGroupNames.has('AUTO') && !nodeNames.includes('AUTO')) {
@@ -245,9 +247,8 @@ export function formatClashProxies(
   delete topLevel.dns
 
   const nameserver = parseDnsServers(outputSettings?.dnsServer ?? DEFAULT_DNS_SERVER)
-  const applyDns = !source || outputSettings?.dnsServer !== undefined
   const dns =
-    applyDns && nameserver.length > 0
+    synthesize && nameserver.length > 0
       ? { enable: true, ...existingDns, nameserver }
       : source?.dns
 

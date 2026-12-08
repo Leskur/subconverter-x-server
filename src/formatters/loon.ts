@@ -17,6 +17,8 @@ import type {
 import type { ClashExtras } from '../core/extras.js'
 import type { OutputSettings } from '../output-settings/types.js'
 import type { UpdateIntervalMode } from '../subscription/types.js'
+import { nameserverFromClash } from '../output-settings/apply.js'
+import { formatSurgeStyleGroups } from './profile-groups.js'
 
 function ssLine(node: ShadowsocksProxy): string {
   const parts = [`${node.name} = Shadowsocks,${node.server},${node.port},${node.method},"${node.password}"`]
@@ -110,8 +112,13 @@ export function formatLoonProxies(
 ): string {
   const lines = nodes.map(proxyLine).filter(Boolean)
   const names = nodes.map((n) => n.name)
-  const ruleLines = extras?.rules?.length
-    ? extras.rules.map((r) => r.replace(/^MATCH,/, 'FINAL,'))
+  const profileGroups = formatSurgeStyleGroups(extras?.proxyGroups, names, { settings: outputSettings })
+  const rules = extras?.rules
+    ?? (profileGroups?.length
+      ? [`MATCH,${profileGroups[0].slice(0, profileGroups[0].indexOf(' = '))}`]
+      : undefined)
+  const ruleLines = rules
+    ? rules.map((r) => r.replace(/^MATCH,/i, 'FINAL,'))
     : [...LOON_DEFAULT_RULES]
   const intervalValue = resolveManagedConfigInterval(updateInterval)
   const header = managedConfigUrl
@@ -119,20 +126,24 @@ export function formatLoonProxies(
     : []
   const url = outputSettings?.urlTestUrl ?? URL_TEST_URL
   const testInterval = outputSettings?.urlTestInterval ?? URL_TEST_INTERVAL_SEC
-  const dnsServer = outputSettings?.dnsServer ?? DEFAULT_DNS_SERVER
-  const skipProxy = outputSettings?.skipProxy ?? DEFAULT_SKIP_PROXY
+  const translating = Boolean(profileGroups?.length)
+  const dnsServer = translating
+    ? nameserverFromClash(extras?.topLevel) ?? DEFAULT_DNS_SERVER
+    : (outputSettings?.dnsServer ?? DEFAULT_DNS_SERVER)
   return [
     ...header,
     '[General]',
     `dns-server = ${dnsServer}`,
-    `skip-proxy = ${skipProxy}`,
+    `skip-proxy = ${DEFAULT_SKIP_PROXY}`,
     '',
     '[Proxy]',
     ...lines,
     '',
     '[Proxy Group]',
-    `PROXY = select,AUTO,${names.join(',')}`,
-    `AUTO = url-test,${names.join(',')},url=${url},interval=${testInterval}`,
+    ...(profileGroups ?? [
+      `PROXY = select,AUTO,${names.join(',')}`,
+      `AUTO = url-test,${names.join(',')},url=${url},interval=${testInterval}`,
+    ]),
     '',
     '[Rule]',
     ...ruleLines,

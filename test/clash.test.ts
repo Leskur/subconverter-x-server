@@ -103,6 +103,48 @@ describe('Clash conversion', () => {
     assert.equal((await request(config, 'surge')).status, 400)
   })
 
+  it('translates a complete profile with its own groups and rules', async () => {
+    const config = {
+      proxies: [node],
+      dns: { nameserver: ['1.1.1.1'] },
+      'proxy-groups': [
+        { name: '选择', type: 'select', proxies: ['HK', 'DIRECT'] },
+        { name: '测速', type: 'url-test', proxies: ['HK'], url: 'https://example.com/check', interval: 900 },
+      ],
+      rules: ['DOMAIN-SUFFIX,example.com,选择', 'MATCH,选择'],
+    }
+    const surfboard = await (await request(config, 'surfboard')).text()
+    assert.match(surfboard, /dns-server = 1.1.1.1/)
+    assert.match(surfboard, /选择 = select, HK, DIRECT/)
+    assert.match(surfboard, /测速 = url-test, HK, url=http:\/\/example.com\/check, interval=900/)
+    assert.match(surfboard, /FINAL,选择/)
+    assert.doesNotMatch(surfboard, /GEOIP,CN,DIRECT/)
+    assert.doesNotMatch(surfboard, /^PROXY = /m)
+
+    const surge = await (await request(config, 'surge')).text()
+    assert.match(surge, /测速 = url-test, HK, url=https:\/\/example.com\/check, interval=900/)
+    assert.match(surge, /FINAL,选择/)
+    assert.doesNotMatch(surge, /^PROXY = /m)
+
+    const loon = await (await request(config, 'loon')).text()
+    assert.match(loon, /选择 = select, HK, DIRECT/)
+    assert.match(loon, /FINAL,选择/)
+    assert.doesNotMatch(loon, /PROXY = select/)
+
+    const quanx = await (await request(config, 'quanx')).text()
+    assert.match(quanx, /static=选择, HK, DIRECT/)
+    assert.match(quanx, /url-latency-benchmark=测速, HK, check-interval=900/)
+    assert.match(quanx, /final, 选择/)
+    assert.doesNotMatch(quanx, /static=PROXY/)
+
+    const groupedOnly = await (await request({
+      proxies: [node],
+      'proxy-groups': [{ name: '选择', type: 'select', proxies: ['HK', 'DIRECT'] }],
+    }, 'surfboard')).text()
+    assert.match(groupedOnly, /FINAL,选择/)
+    assert.doesNotMatch(groupedOnly, /PROXY/)
+  })
+
   it('builds provider-aware default groups for a provider payload without groups or rules', async () => {
     const result = await convert({ 'proxy-providers': { airport: { type: 'inline', payload: [node] } } })
     assert.deepEqual(result['proxy-groups'].map((g: any) => g.use), [['airport'], ['airport']])
@@ -110,33 +152,29 @@ describe('Clash conversion', () => {
     assert.equal(result['mixed-port'], 7890)
   })
 
-  it('only overrides explicitly configured output fields', async () => {
-    overrides = { urlTestInterval: 120 }
+  it('does not overlay local DNS, url-test or rules onto a complete profile', async () => {
+    overrides = { urlTestInterval: 120, dnsServer: '8.8.8.8' }
+    ruleOverride = { rules: ['MATCH,DIRECT'], rulesMerge: 'replace' }
     const dns = { nameserver: ['https://dns.example.com/query'], fallback: ['1.1.1.1'] }
-    const result = await convert({
+    const config = {
       proxies: [node], dns,
       'proxy-groups': [{ name: 'AUTO', type: 'url-test', proxies: ['HK'], url: 'https://example.com/check', interval: 900 }],
       rules: ['MATCH,AUTO'],
-    })
+    }
+    const result = await convert(config)
     assert.deepEqual(result.dns, dns)
     assert.equal(result['proxy-groups'][0].url, 'https://example.com/check')
-    assert.equal(result['proxy-groups'][0].interval, 120)
-    overrides = { dnsServer: '8.8.8.8, https://dns.example.com/dns-query' }
-    const changed = await convert({ proxies: [node], dns, rules: ['MATCH,DIRECT'] })
-    assert.deepEqual(changed.dns.nameserver, ['8.8.8.8', 'https://dns.example.com/dns-query'])
-    assert.deepEqual(changed.dns.fallback, dns.fallback)
+    assert.equal(result['proxy-groups'][0].interval, 900)
+    assert.deepEqual(result.rules, config.rules)
+    assert.deepEqual((await convert({ ...config, rules: [] })).rules, [])
   })
 
-  it('applies saved rule merge modes and preserves explicitly empty source rules', async () => {
-    const config = { proxies: [node], 'proxy-groups': [{ name: '选择', type: 'select', proxies: ['HK'] }], rules: ['DOMAIN-SUFFIX,example.com,选择', 'MATCH,选择'] }
-    ruleOverride = { rules: ['GEOIP,CN,DIRECT'], rulesMerge: 'prepend' }
-    assert.deepEqual((await convert(config)).rules, ['GEOIP,CN,DIRECT', ...config.rules])
-    ruleOverride = { rules: ['GEOIP,CN,DIRECT'], rulesMerge: 'append' }
-    assert.deepEqual((await convert(config)).rules, [config.rules[0], 'GEOIP,CN,DIRECT', config.rules[1]])
-    ruleOverride = { rules: ['MATCH,DIRECT'], rulesMerge: 'replace' }
-    assert.deepEqual((await convert(config)).rules, ['MATCH,DIRECT'])
-    ruleOverride = null
-    assert.deepEqual((await convert({ ...config, rules: [] })).rules, [])
+  it('applies local rules and DNS when synthesizing a node list', async () => {
+    overrides = { dnsServer: '8.8.8.8' }
+    const result = await convert('ss://aes-128-gcm:password@example.com:8388#HK')
+    assert.deepEqual(result.dns.nameserver, ['8.8.8.8'])
+    assert.deepEqual(result.rules, defaults.rules)
+    assert.deepEqual(result['proxy-groups'].map((g: { name: string }) => g.name), ['PROXY', 'AUTO'])
   })
 
   it('uses an HTTP update header rather than adding a nonexistent Mihomo profile field', async () => {

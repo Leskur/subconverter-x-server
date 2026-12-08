@@ -57,9 +57,9 @@ curl "http://localhost:15500/sub?url=https://example.com/sub&target=clash&ua=cla
 
 - Clash YAML → Clash 输出保留原始节点字段，包括传输层、TLS、插件和新协议选项；不通过跨客户端节点模型重建。
 - 支持仅含 `proxy-providers` 的配置，保留 `use`、`include-all` 等动态分组。远程 Provider 由客户端加载。
-- 完整源配置默认保留分组、规则、DNS、测速设置和其他顶层字段；不再向源分组自动注入 `AUTO` 或全部节点。
-- 已保存的 `rules.yaml` 按合并模式覆盖源规则；`output-settings.yaml` 只覆盖其中明确保存的字段。重置后恢复源配置优先。旧文件中已有的字段仍视为显式设置。
-- 节点链接列表，以及未提供分组和规则的节点/Provider YAML，会补充默认模板、分组和规则。
+- 完整 Clash 配置走透传或翻译：分组、规则、DNS、测速都用源配置。本地规则和输出设置不会盖上去。订阅更新间隔写在响应头或 `#!MANAGED-CONFIG` 里。
+- 节点链接列表，以及未提供分组和规则的节点/Provider YAML，走合成：补 `PROXY` / `AUTO`、已保存或默认规则、DNS 和测速。绕过列表用固定缺省，不作为本地偏好。
+- 翻译时 `MATCH` 写成 `FINAL`，Surfboard 测速 URL 的 `https://` 改成 `http://`。源没有 DNS 时，INI 的 `dns-server` 用格式缺省。
 - 输出前检查本地节点、分组、Provider、规则策略和子规则引用，以及静态代理/分组和子规则循环。协议参数及远程 Provider 内容仍由 Mihomo 校验。
 - 订阅更新间隔通过 `profile-update-interval` HTTP 响应头提供（整数小时，向上取整，最少 1 小时），由支持该响应头的客户端处理，不再写入 `profile.auto-update-interval`。
 

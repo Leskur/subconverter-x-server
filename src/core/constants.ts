@@ -1,7 +1,7 @@
 import type { UpdateIntervalMode } from '../subscription/types.js'
 
-/** url-test 探测地址（Cloudflare generate_204） */
-export const URL_TEST_URL = 'http://cp.cloudflare.com/generate_204'
+/** url-test 探测地址（Google generate_204，国内直连通常不可达） */
+export const URL_TEST_URL = 'http://www.gstatic.com/generate_204'
 
 /** AUTO 代理组测速间隔（秒） */
 export const URL_TEST_INTERVAL_SEC = 300

@@ -8,13 +8,14 @@ import type {
 } from '../core/types.js'
 import type { ClashExtras } from '../core/extras.js'
 import type { OutputSettings } from '../output-settings/types.js'
-import { parseDnsServers, skipProxyToCidrs } from '../output-settings/apply.js'
+import { nameserverFromClash, parseDnsServers, skipProxyToCidrs } from '../output-settings/apply.js'
 import {
   DEFAULT_DNS_SERVER,
   DEFAULT_SKIP_PROXY,
   URL_TEST_INTERVAL_SEC,
   URL_TEST_URL,
 } from '../core/constants.js'
+import { formatQuanxPolicies } from './profile-groups.js'
 
 function ssLine(node: ShadowsocksProxy): string {
   return `shadowsocks=${node.server}:${node.port}, method=${node.method}, password=${node.password}, udp-relay=true, tag=${node.name}`
@@ -121,13 +122,21 @@ export function formatQuanxProxies(
 ): string {
   const lines = nodes.map(proxyLine).filter(Boolean)
   const tags = nodes.map((n) => n.name)
-  const ruleLines = extras?.rules?.length
-    ? extras.rules.map(toQuanxRule)
-    : ['final, PROXY']
+  const policies = formatQuanxPolicies(extras?.proxyGroups, tags, outputSettings)
+  const rules = extras?.rules
+    ?? (policies?.length
+      ? [`MATCH,${policies[0].slice(policies[0].indexOf('=') + 1, policies[0].indexOf(','))}`]
+      : undefined)
+  const ruleLines = rules ? rules.map(toQuanxRule) : ['final, PROXY']
+  const translating = Boolean(policies?.length)
   const url = outputSettings?.urlTestUrl ?? URL_TEST_URL
   const interval = outputSettings?.urlTestInterval ?? URL_TEST_INTERVAL_SEC
-  const dnsServers = parseDnsServers(outputSettings?.dnsServer ?? DEFAULT_DNS_SERVER)
-  const excluded = skipProxyToCidrs(outputSettings?.skipProxy ?? DEFAULT_SKIP_PROXY)
+  const dnsServers = parseDnsServers(
+    translating
+      ? nameserverFromClash(extras?.topLevel) ?? DEFAULT_DNS_SERVER
+      : (outputSettings?.dnsServer ?? DEFAULT_DNS_SERVER),
+  )
+  const excluded = skipProxyToCidrs(DEFAULT_SKIP_PROXY)
 
   const general: string[] = ['[general]', `server_check_url=${url}`]
   if (excluded.length > 0) {
@@ -145,8 +154,10 @@ export function formatQuanxProxies(
     ...lines,
     '',
     '[policy]',
-    `static=PROXY, AUTO, ${tags.join(', ')}, img-url=https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Proxy.png`,
-    `url-latency-benchmark=AUTO, server-tag-regex=.*, check-interval=${interval}, tolerance=0, img-url=https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Auto.png`,
+    ...(policies ?? [
+      `static=PROXY, AUTO, ${tags.join(', ')}, img-url=https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Proxy.png`,
+      `url-latency-benchmark=AUTO, server-tag-regex=.*, check-interval=${interval}, tolerance=0, img-url=https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Auto.png`,
+    ]),
     '',
     '[filter_local]',
     ...ruleLines,

@@ -62,10 +62,10 @@ const customSettings = {
 }
 
 describe('output settings in formatters', () => {
-  it('applies custom dns, skip-proxy and url-test in surge', () => {
+  it('applies custom dns and url-test in surge, with a fixed skip-proxy default', () => {
     const body = formatSurgeProxies([node], undefined, undefined, undefined, customSettings)
     assert.match(body, /dns-server = 8\.8\.8\.8/)
-    assert.match(body, /skip-proxy = 127\.0\.0\.1, localhost/)
+    assert.match(body, /skip-proxy = 127\.0\.0\.1, 192\.168\.0\.0\/16, 10\.0\.0\.0\/8, 172\.16\.0\.0\/12, localhost, \*\.local/)
     assert.match(body, /url=http:\/\/www\.gstatic\.com\/generate_204, interval=120/)
   })
 
@@ -75,7 +75,7 @@ describe('output settings in formatters', () => {
 
     const loon = formatLoonProxies([node], undefined, undefined, undefined, customSettings)
     assert.match(loon, /dns-server = 8\.8\.8\.8/)
-    assert.match(loon, /skip-proxy = 127\.0\.0\.1, localhost/)
+    assert.match(loon, /skip-proxy = 127\.0\.0\.1, 192\.168\.0\.0\/16/)
   })
 
   it('applies dns and url-test in clash', () => {
@@ -89,13 +89,10 @@ describe('output settings in formatters', () => {
     assert.ok(dnsAt >= 0 && proxiesAt > dnsAt, 'dns should appear before proxies')
   })
 
-  it('applies dns, check url and excluded_routes in quanx', () => {
-    const body = formatQuanxProxies([node], undefined, {
-      ...customSettings,
-      skipProxy: '127.0.0.1, 10.0.0.0/8, localhost',
-    })
+  it('applies dns, check url and default excluded_routes in quanx', () => {
+    const body = formatQuanxProxies([node], undefined, customSettings)
     assert.match(body, /server_check_url=http:\/\/www\.gstatic\.com\/generate_204/)
-    assert.match(body, /excluded_routes=127\.0\.0\.1, 10\.0\.0\.0\/8/)
+    assert.match(body, /excluded_routes=127\.0\.0\.1, 192\.168\.0\.0\/16, 10\.0\.0\.0\/8, 172\.16\.0\.0\/12/)
     assert.doesNotMatch(body, /excluded_routes=.*localhost/)
     assert.match(body, /server = 8\.8\.8\.8/)
     assert.match(body, /check-interval=120/)

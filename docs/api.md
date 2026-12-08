@@ -78,9 +78,7 @@ curl "http://localhost:15500/sub?url=https://example.com/sub&target=clash&ua=cla
 - 拉取上游使用 `ua` 或入站 UA；解析失败时不会自动切换 UA 重试
 - Clash YAML → Clash 输出直接保留原始节点对象，避免 TLS、gRPC、WebSocket、Reality、插件等高级字段丢失；其他客户端仍使用各自的节点转换模型
 - 支持纯 `proxy-providers` 的 Clash 配置；服务端不展开远程 Provider，由 Clash/Mihomo 客户端加载。该类配置没有可转换的本地节点时，不能输出为其他客户端格式
-- 完整 Clash 源配置默认保留分组、规则、DNS 和测速参数；不会向已有源分组注入 `AUTO` 或全部节点，也不会用内置默认值覆盖上游设置
-- 已保存的 `rules.yaml` 按合并模式处理源规则；`output-settings.yaml` 只覆盖明确保存的字段。旧文件里已有的字段仍视为显式覆盖
-- URI/Base64 节点列表，以及未提供 `proxy-groups` 和 `rules` 的节点/Provider YAML，补充默认模板、分组和规则；Provider 默认组通过 `use` 引入对应集合
+- 一次转换只走一种模式。**透传 / 翻译**：完整配置的分组、规则、DNS、测速都用源内容。本地 `rules.yaml` 和输出设置不会盖上去。订阅更新间隔写在 Clash 的 `profile-update-interval` 或 Surge 系的 `#!MANAGED-CONFIG`。翻译时 `MATCH` 写成 `FINAL`，Surfboard 测速 URL 的 `https://` 改成 `http://`。源 DNS 有 `nameserver` 时写入 INI 的 `dns-server`。**合成**：URI/Base64 节点列表，以及未提供 `proxy-groups` 和 `rules` 的节点/Provider YAML，才补 `PROXY` / `AUTO`、已保存或默认规则、DNS 和测速。绕过列表用固定缺省
 - Clash 输出前检查节点/分组重名、静态引用缺失、Provider/规则集合/子规则引用和静态引用循环；发现问题返回 400。该检查不替代 Mihomo 协议参数校验，也不加载远程集合
 - 输出前按客户端能力表过滤不支持的协议；`raw`（未知类型）仅在 Clash 输出中保留
 
@@ -147,7 +145,7 @@ Clash 转换响应使用 `profile-update-interval` 响应头提示订阅更新�
   - `prepend`：插入到上游规则之前
   - `append`：追加到上游规则之后；合并后的 `MATCH` 规则放到末尾
 
-Clash 完整配置在没有 `rules.yaml` 时保留源规则，`GET /api/rules` 返回的内置默认值不会自动覆盖它。保存后开始按上述模式覆盖；`POST /api/rules/reset` 删除覆盖配置，恢复源规则优先。节点列表没有分流配置时使用内置默认规则。
+这些规则只用于合成节点列表。完整机场配置（源里已有 `proxy-groups` 或 `rules`）不会套用 `rules.yaml`。`rulesMerge` 仍会保存，但转换时不再把本地规则叠到完整配置上。
 
 ---
 
@@ -244,10 +242,7 @@ Clash 完整配置在没有 `rules.yaml` 时保留源规则，`GET /api/rules` �
 
 ## 通用输出设置
 
-跨客户端共享的输出默认值，存储在 `output-settings.yaml`。  
-未支持该字段的客户端会自动忽略。订阅自动更新间隔仍使用 `/api/subscription`。
-
-对于 Clash 源配置，仅文件中明确保存的字段覆盖上游值；未保存的字段保留源设置。部分更新只持久化已提交的字段，并保留之前已保存的字段，不会把其他内置默认值一起写成覆盖项。旧版本生成的文件中已有的字段继续视为显式设置。`GET` 仍返回包含内置默认值的完整设置供管理界面展示，`POST /api/output-settings/reset` 清除覆盖项。
+节点列表合成时使用的 DNS 和测速默认值，存储在 `output-settings.yaml`。完整机场配置不会套用这些项。订阅自动更新间隔使用 `/api/subscription`，对所有订阅生效。绕过列表不再作为可配置项，INI 输出写入固定缺省。
 
 ### `GET /api/output-settings`
 
@@ -257,7 +252,7 @@ Clash 完整配置在没有 `rules.yaml` 时保留源规则，`GET /api/rules` �
 
 ```json
 {
-  "urlTestUrl": "http://cp.cloudflare.com/generate_204",
+  "urlTestUrl": "http://www.gstatic.com/generate_204",
   "urlTestInterval": 300,
   "skipProxy": "127.0.0.1, 192.168.0.0/16, 10.0.0.0/8, 172.16.0.0/12, localhost, *.local",
   "dnsServer": "223.5.5.5, 119.29.29.29"
@@ -266,10 +261,10 @@ Clash 完整配置在没有 `rules.yaml` 时保留源规则，`GET /api/rules` �
 
 | 字段 | 说明 | 主要生效客户端 |
 |---|---|---|
-| `urlTestUrl` | AUTO 组测速地址 | Clash / Surge / Surfboard / Loon / QuanX |
-| `urlTestInterval` | 测速间隔（秒，≥60） | 同上 |
-| `skipProxy` | 绕过列表（Surge/Surfboard/Loon: skip-proxy；QuanX: excluded_routes，仅 CIDR） | Surge / Surfboard / Loon / QuanX |
-| `dnsServer` | DNS 服务器（默认阿里 + 腾讯） | Clash nameserver / QuanX `[dns]` / 其余 `dns-server` |
+| `urlTestUrl` | 合成配置里 AUTO 组的测速地址 | 节点列表 |
+| `urlTestInterval` | 测速间隔（秒，≥60） | 节点列表 |
+| `skipProxy` | 已忽略；输出使用固定缺省 | — |
+| `dnsServer` | 合成配置的 DNS | 节点列表 |
 
 ### `PUT /api/output-settings`
 
